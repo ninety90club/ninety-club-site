@@ -54,7 +54,7 @@ footer{background:#111;color:#eee;padding:35px 5vw;display:flex;justify-content:
 <div class="modal" id="modal"><div class="panel"><div class="panel-top"><div><div class="hint">PRIVATE INVENTORY</div><h2>Stock admin</h2></div><button class="close" onclick="closeAdmin()">×</button></div>
 <div id="login"><p class="hint">Enter your admin PIN to access inventory management.</p><input id="pin" placeholder="Admin PIN" type="password" style="padding:12px;width:100%;border:1px solid #ccc"><button class="black-btn" onclick="login()">UNLOCK</button></div>
 <div id="admin" style="display:none">
-<p class="hint">Add stock from your phone. Product photos are stored in this browser. This demo's inventory is local to this device/browser only.</p>
+<p class="hint">Manage products directly here. Changes are saved in this browser on this device only until we connect a shared database.</p>
 <div class="admin-grid">
 <div><label>PRODUCT NAME</label><input id="pname" placeholder="e.g. Nike Mercurial"></div>
 <div><label>PRICE (₹)</label><input id="price" type="number" placeholder="3500"></div>
@@ -68,16 +68,12 @@ footer{background:#111;color:#eee;padding:35px 5vw;display:flex;justify-content:
 </div></div>
 <script>
 const STORE='ninetyclub_stock_v1';
-// Paste your Google Sheets published CSV URL here after setup.
-const SHEET_CSV_URL='https://docs.google.com/spreadsheets/d/e/2PACX-1vTGXrZEcmeZwp6dOuCpRlOIQze4LTKQGrsmgGuBk__G52edixEPVNajsTxYUcnYeFJ7MKpDbivaJsNH/pub?output=csv';
 const defaultItems=[{id:2026112901,name:'Phantom 6 Luna III Elite White Pink FG With Lace',price:5350,category:'boots',brand:'Nike',sizes:'UK 5.5, UK 6, UK 7, UK 7.5, UK 8.5, UK 9',qty:6,photo:'https://drive.google.com/thumbnail?id=1aXHh-kd6u4zi4aI1gVw2Y2-rsOgIPEpA&sz=w1000'}];
-const SHEET_EXTRA_ITEMS=[{id:2026112901,name:'Phantom 6 Luna III Elite White Pink FG With Lace',price:5350,category:'boots',brand:'Nike',sizes:'UK 5.5, UK 6, UK 7, UK 7.5, UK 8.5, UK 9',qty:6,photo:'https://drive.google.com/thumbnail?id=1aXHh-kd6u4zi4aI1gVw2Y2-rsOgIPEpA&sz=w1000'}];
 let items=JSON.parse(localStorage.getItem(STORE)||'null')||defaultItems;
-let sheetMode=false;
 let filter='all';
 let brandFilter='';
 let sortMode='relevant';
-function save(){if(sheetMode){alert('Inventory is controlled by your Google Sheet. Edit the sheet to update stock.');return}localStorage.setItem(STORE,JSON.stringify(items));render();renderInventory()}
+function save(){localStorage.setItem(STORE,JSON.stringify(items));render();renderInventory()}
 function money(v){return '₹'+Number(v||0).toLocaleString('en-IN')}
 
 function openProduct(id){
@@ -98,8 +94,6 @@ function orderProduct(id){
  window.location.href='https://www.instagram.com/ninety90club?fqnt=eDF5ajEzdzB6emhn';
 }
 
-function parseCSV(text){const rows=[];let row=[],cell='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(c==='"'&&quoted&&n==='"'){cell+='"';i++;}else if(c==='"'){quoted=!quoted;}else if(c===','&&!quoted){row.push(cell);cell='';}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&n==='\n')i++;row.push(cell);cell='';if(row.some(v=>v.trim()))rows.push(row);row=[];}else cell+=c;}row.push(cell);if(row.some(v=>v.trim()))rows.push(row);return rows;}
-async function loadSheet(){if(!SHEET_CSV_URL.trim())return;try{const res=await fetch(SHEET_CSV_URL,{cache:'no-store'});if(!res.ok)throw new Error('Sheet fetch failed ('+res.status+')');const csv=await res.text();const rows=parseCSV(csv);if(!rows.length)throw new Error('Published sheet is empty');const headers=rows.shift().map(h=>h.trim().toLowerCase());const loaded=rows.map((r,i)=>{const o={};headers.forEach((h,j)=>o[h]=(r[j]||'').trim());let category=(o.category||'boots').toLowerCase();if(category==='jersey')category='jerseys';return{id:Number(o.id)||i+1,name:o.name||'',price:Number(o.price)||0,category,brand:o.brand||'',sizes:o.sizes||'',qty:Number(o.qty)||0,photo:o.photo||''}}).filter(x=>x.name);items=loaded.concat(SHEET_EXTRA_ITEMS.filter(extra=>!loaded.some(x=>x.id===extra.id||x.name.toLowerCase()===extra.name.toLowerCase())));sheetMode=true;render();renderInventory();}catch(err){console.warn('Could not load Google Sheet inventory:',err);}}
 function render(){const el=document.getElementById('products');let visible=items.filter(x=>(filter==='all'||x.category===filter)&&(!brandFilter||(x.brand||'').toLowerCase()===brandFilter.toLowerCase()));if(sortMode==='high')visible.sort((a,b)=>Number(b.price)-Number(a.price));else if(sortMode==='low')visible.sort((a,b)=>Number(a.price)-Number(b.price));el.innerHTML=visible.map(x=>`<article onclick="openProduct(${x.id})" style="cursor:pointer" class="card ${x.qty<=0?'sold':''}"><div class="photo">${x.photo?`<img src="${x.photo}" alt="">`:`<span class="placeholder">Ninety Club</span>`}<span class="badge">${x.qty>0?'AVAILABLE':'SOLD OUT'}</span></div><div class="details"><h3 class="name">${esc(x.name)}</h3><div class="price">${money(x.price)}</div><div class="meta">${esc(x.category.toUpperCase())}${x.brand?' · '+esc(x.brand.toUpperCase()):''} · ${esc(x.sizes||'Sizes on request')}</div><div class="meta">${x.qty>0?`${x.qty} IN STOCK`:'CURRENTLY UNAVAILABLE'}</div></div></article>`).join('')||'<p class="hint">New stock coming soon. Check back for the next drop.</p>'}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 document.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();filter='all';brandFilter='';sortMode='relevant';document.querySelectorAll('.brand-chip').forEach(c=>c.classList.remove('active'));document.querySelectorAll('.filters button[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter==='all'));document.getElementById('sortWrap').style.display='none';document.getElementById('sortSelect').value='relevant';render();document.getElementById('stock').scrollIntoView({behavior:'smooth',block:'start'});});
@@ -115,7 +109,7 @@ function toggleSold(i){items[i].qty=items[i].qty>0?0:1;save()}
 function removeItem(i){if(confirm('Delete this product?')){items.splice(i,1);save()}}
 async function addProduct(){let name=document.getElementById('pname').value.trim(),price=document.getElementById('price').value,cat=document.getElementById('category').value,brand=document.getElementById('brand').value,sizes=document.getElementById('sizes').value,qty=Number(document.getElementById('qty').value||0),file=document.getElementById('photo').files[0];if(!name||!price){alert('Add product name and price first');return}let photo='';if(file){photo=await new Promise(resolve=>{let r=new FileReader();r.onload=()=>resolve(r.result);r.readAsDataURL(file)})}items.unshift({id:Date.now(),name,price,category:cat,brand,sizes,qty,photo});save();['pname','price','sizes','photo'].forEach(id=>document.getElementById(id).value='');document.getElementById('qty').value=1;document.getElementById('brand').value=''}
 
-render();renderInventory();loadSheet();setInterval(loadSheet,5*60*1000);
+render();renderInventory();
 </script>
 </body>
-</html>
+                                                                                                                                                                                                                                                                        </html>
